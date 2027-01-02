@@ -143,15 +143,15 @@ for f in src/offline/lockscreen/shaders/*.frag; do
 done
 ```
 
-To use the optional Ukrainian catalog, run this command as your desktop user
-from the checkout. Other languages use Plasma's own translations.
+To use the optional translation catalogs, run these commands as your desktop
+user from the checkout. Plasma's own translations cover the remaining text.
 
 ```sh
-install -Dm644 src/offline/lockscreen/locale/uk/LC_MESSAGES/golden_gate_lockscreen.mo \
-    "${XDG_DATA_HOME:-$HOME/.local/share}/locale/uk/LC_MESSAGES/golden_gate_lockscreen.mo"
+mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/locale"
+cp -r src/offline/lockscreen/locale/. "${XDG_DATA_HOME:-$HOME/.local/share}/locale/"
 ```
 
-Remove this user catalog when you restore the original lock screen.
+Remove these `golden_gate_lockscreen.mo` files when you restore the original lock screen.
 
 Preview without installing:
 `/usr/lib/x86_64-linux-gnu/libexec/kscreenlocker_greet --testing --shell <package>`

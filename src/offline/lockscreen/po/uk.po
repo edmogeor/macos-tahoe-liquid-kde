@@ -19,5 +19,8 @@ msgstr ""
 msgid "Enter Password"
 msgstr "Введіть пароль"
 
+msgid "Touch ID or Enter Password"
+msgstr "Touch ID або введіть пароль"
+
 msgid "Incorrect password"
 msgstr "Неправильний пароль"

@@ -39,7 +39,7 @@ SHADERS = (
     "tahoe-glass-surface.frag.qsb",
     "tahoe-cover-art.frag.qsb",
 )
-LOCALE_REL = Path("uk/LC_MESSAGES/golden_gate_lockscreen.mo")
+LOCALE_GLOB = "*/LC_MESSAGES/golden_gate_lockscreen.mo"
 RECEIPT_NAME = "lockscreen-state.json"
 BACKUP_NAME = "lockscreen-original.qml"
 
@@ -358,12 +358,12 @@ def install() -> None:
         receipt_data["previous_wallpaper"] = previous_wallpaper
     _write_receipt(receipt_data)
 
-    src_mo = src_dir / "locale" / LOCALE_REL
-    if src_mo.is_file():
+    src_locale = src_dir / "locale"
+    for src_mo in sorted(src_locale.glob(LOCALE_GLOB)):
         owned_assets.install(
             "lockscreen-locale",
             src_mo,
-            _data_home() / "locale" / LOCALE_REL,
+            _data_home() / "locale" / src_mo.relative_to(src_locale),
             _copy_user_file,
         )
 

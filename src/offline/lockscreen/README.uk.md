@@ -27,12 +27,12 @@ sudo install -d -m 755 "$D/shaders"
 sudo install -m 644 src/offline/lockscreen/shaders/*.frag.qsb "$D/shaders/"
 ```
 
-Для українського перекладу виконайте команду від імені користувача
-стільниці. Для інших мов залишаються переклади Plasma.
+Щоб установити переклади, виконайте команди від імені користувача
+стільниці. Для решти тексту використовуються переклади Plasma.
 
 ```sh
-install -Dm644 src/offline/lockscreen/locale/uk/LC_MESSAGES/golden_gate_lockscreen.mo \
-    "${XDG_DATA_HOME:-$HOME/.local/share}/locale/uk/LC_MESSAGES/golden_gate_lockscreen.mo"
+mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/locale"
+cp -r src/offline/lockscreen/locale/. "${XDG_DATA_HOME:-$HOME/.local/share}/locale/"
 ```
 
 Щоб повернути оригінал вручну, у тому ж сеансі оболонки виконайте

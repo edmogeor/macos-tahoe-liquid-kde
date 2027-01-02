@@ -73,7 +73,7 @@ def test_lockscreen_install_reinstall_and_uninstall_roundtrip(
     )
     src_qml = (repo / "src/offline/lockscreen/LockScreen.qml").read_bytes()
 
-    # First install backs up stock QML, installs QML + .frag.qsb shaders + uk .mo catalog.
+    # First install backs up stock QML, installs QML + .frag.qsb shaders + .mo catalogs.
     lockstep.install()
     assert (sys_dir / "LockScreen.qml").read_bytes() == src_qml
     for shader in lockstep.SHADERS:
@@ -82,10 +82,11 @@ def test_lockscreen_install_reinstall_and_uninstall_roundtrip(
         ).read_bytes()
     backup = state / "mac-tahoe-liquid-kde" / lockstep.BACKUP_NAME
     receipt = state / "mac-tahoe-liquid-kde" / lockstep.RECEIPT_NAME
-    user_mo = data / "locale" / lockstep.LOCALE_REL
+    src_locale = repo / "src/offline/lockscreen/locale"
+    user_mos = [data / "locale" / mo.relative_to(src_locale) for mo in src_locale.glob(lockstep.LOCALE_GLOB)]
     assert backup.read_text(encoding="utf-8") == stock_content
     assert receipt.is_file()
-    assert user_mo.is_file()
+    assert user_mos and all(mo.is_file() for mo in user_mos)
 
     # Idempotent reinstall must keep the original stock backup intact (never overwrite with Tahoe's QML).
     lockstep.install()
@@ -96,7 +97,7 @@ def test_lockscreen_install_reinstall_and_uninstall_roundtrip(
     lockstep.uninstall()
     assert (sys_dir / "LockScreen.qml").read_text(encoding="utf-8") == stock_content
     assert not (sys_dir / "shaders").exists()
-    assert not user_mo.exists()
+    assert not any(mo.exists() for mo in user_mos)
     assert not receipt.exists()
     assert not backup.exists()
 

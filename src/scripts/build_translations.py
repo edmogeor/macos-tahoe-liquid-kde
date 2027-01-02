@@ -140,11 +140,11 @@ def main() -> None:
         effect = ROOT / "offline/kwin-effects/acrylic-glass"
         write_catalog(effect, KCM_DOMAIN, kcm_messages(), language, catalog, effect / "locale")
 
-    if "uk" in requested:
-        lock = ROOT / "offline/lockscreen"
-        target = lock / "locale/uk/LC_MESSAGES/golden_gate_lockscreen.mo"
+    lock = ROOT / "offline/lockscreen"
+    for language in requested:
+        target = lock / "locale" / language / "LC_MESSAGES/golden_gate_lockscreen.mo"
         target.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["msgfmt", "--check", "--check-format", "-o", target, lock / "po/uk.po"],
+        subprocess.run(["msgfmt", "--check", "--check-format", "-o", target, lock / "po" / f"{language}.po"],
                        check=True)
 
 

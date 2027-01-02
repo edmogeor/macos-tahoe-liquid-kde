@@ -112,6 +112,18 @@ Item {
     readonly property var activeAuthenticator: authenticatorOverride !== null
         ? authenticatorOverride
         : (typeof authenticator !== "undefined" ? authenticator : null)
+    // -1 unknown, 0 no reader or enrolled print, 1 enrolled. Answered by fprintd at once.
+    property int fingerprintEnrolled: -1
+    // The greeter takes about two seconds to fill in authenticatorTypes, then has the last word.
+    property bool greeterDecided: false
+    readonly property bool fingerprintKnown: greeterDecided || fingerprintEnrolled !== -1
+    readonly property bool fingerprintAvailable: fingerprintEnrolled !== 0
+        && (greeterDecided
+            ? Boolean(activeAuthenticator && (activeAuthenticator.authenticatorTypes & 1)) // PamAuthenticator.Fingerprint
+            : fingerprintEnrolled === 1)
+    property bool suspending: false
+    // Listen for a fingerprint without waiting for a key press, except going into suspend.
+    readonly property bool keepAuthenticating: promptEngaged || (fingerprintAvailable && !suspending)
     readonly property string activeUserName: userNameOverride.length > 0
         ? userNameOverride
         : (typeof kscreenlocker_userName !== "undefined" ? String(kscreenlocker_userName) : "")
@@ -1174,10 +1186,10 @@ Item {
         }
     }
 
-    // Keep PAM alive while the user is interacting with the lock screen.
+    // Keep PAM alive while the user is interacting or a fingerprint can unlock.
     Timer {
         interval: 1000
-        running: root.promptEngaged
+        running: root.keepAuthenticating
             && root.activeAuthenticator !== null
             && !root.unlockSucceeded
             && !root.suppressQuitForTest
@@ -1228,6 +1240,53 @@ Item {
         }
         Component.onDestruction: {
             if (bridge) { bridge.destroy(); bridge = null; }
+        }
+    }
+
+    Timer {
+        id: greeterDecisionTimer
+        interval: 2500
+        running: true
+        onTriggered: root.greeterDecided = true
+    }
+
+    Item {
+        id: fingerprintStatusHost
+        visible: false
+
+        Component.onCompleted: {
+            if (root.authenticatorOverride !== null) return;
+            // An empty user name asks fprintd about the caller.
+            const qml =
+                "import QtQuick\n"
+                + "import org.kde.plasma.workspace.dbus as DBus\n"
+                + "QtObject {\n"
+                + "    signal answered(int enrolled)\n"
+                + "    function call(path, iface, member, args, signature, done) {\n"
+                + "        const reply = DBus.SystemBus.asyncCall({\n"
+                + "            service: 'net.reactivated.Fprint',\n"
+                + "            path: path,\n"
+                + "            iface: 'net.reactivated.Fprint.' + iface,\n"
+                + "            member: member,\n"
+                + "            arguments: args,\n"
+                + "            signature: signature\n"
+                + "        });\n"
+                + "        if (!reply) return;\n"
+                + "        reply.finished.connect(function() {\n"
+                + "            if (!reply.isError) done(reply.value);\n"
+                + "            else if (/NoEnrolledPrints|NoSuchDevice/.test(String(reply.error.name))) answered(0);\n"
+                + "        });\n"
+                + "    }\n"
+                + "    Component.onCompleted: call('/net/reactivated/Fprint/Manager', 'Manager', 'GetDefaultDevice', [], '', function(device) {\n"
+                + "        call(String(device), 'Device', 'ListEnrolledFingers', [''], '(s)', function() { answered(1); });\n"
+                + "    });\n"
+                + "}\n";
+            try {
+                const query = Qt.createQmlObject(qml, fingerprintStatusHost, "TahoeFingerprintStatus");
+                query.answered.connect(function(enrolled) { root.fingerprintEnrolled = enrolled; });
+            } catch (err) {
+                // Without the module the greeter's own answer is used.
+            }
         }
     }
 
@@ -1340,12 +1399,20 @@ Item {
         ignoreUnknownSignals: true
         function onAboutToSuspend() {
             root.clearPassword();
+            root.suspending = true;
+        }
+        function onResumingFromSuspend() {
+            root.suspending = false;
         }
     }
 
     Connections {
         target: root.activeAuthenticator
         ignoreUnknownSignals: true
+
+        function onAuthenticatorTypesChanged() {
+            root.greeterDecided = true;
+        }
 
         function onFailed(kind) {
             if (kind !== 0) return;
@@ -3274,13 +3341,17 @@ Item {
 
             Text {
                 id: hintLabel
+                objectName: "lockHint"
                 anchors.centerIn: parent
-                text: root.plasmaText("@info:usagetip", "Enter your password to unlock")
+                text: root.fingerprintAvailable
+                    ? root.lockText("Touch ID or Enter Password")
+                    : root.plasmaText("@info:usagetip", "Enter your password to unlock")
                 font.family: root.textFamily
                 font.pixelSize: 11
                 color: Qt.rgba(1, 1, 1, 0.62)
                 horizontalAlignment: Text.AlignHCenter
-                visible: statusLabel.text.length === 0 && !passwordSlot.showSpinner && !root.confirmUnlock
+                // Blank until known, so it never offers a reader that cannot be used.
+                visible: root.fingerprintKnown && statusLabel.text.length === 0 && !passwordSlot.showSpinner && !root.confirmUnlock
             }
         }
     }

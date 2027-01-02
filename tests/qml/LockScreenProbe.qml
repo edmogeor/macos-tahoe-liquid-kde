@@ -65,6 +65,7 @@ Item {
         property string prompt: ""
         property string infoMessage: ""
         property string errorMessage: ""
+        property int authenticatorTypes: 0
         property int startCalls: 0
         property int stopCalls: 0
         property var responses: []
@@ -128,6 +129,9 @@ Item {
         property bool canSwitchUser: true
         property int suspendCalls: 0
         property int switchUserCalls: 0
+
+        signal aboutToSuspend()
+        signal resumingFromSuspend()
 
         function suspend() { suspendCalls += 1; }
         function switchUser() { switchUserCalls += 1; }
@@ -829,6 +833,32 @@ Item {
                     });
                 });
             });
+            return;
+        }
+
+        if (name === "fingerprint_hint_follows_availability") {
+            const hint = findByObjectName(lockScreen, "lockHint");
+            const plain = "Enter your password to unlock";
+            const fingerprint = "Touch ID or Enter Password";
+            lockScreen.resetToIdle();
+            lockScreen.greeterDecided = false;
+            if (!assertTrue(!hint.visible, "The hint must stay blank until the reader is known")) return;
+            lockScreen.fingerprintEnrolled = 1;
+            if (!assertTrue(hint.visible && hint.text === fingerprint, "An enrolled print must show at once")) return;
+            lockScreen.greeterDecided = true;
+            if (!assertTrue(hint.text === plain && !lockScreen.keepAuthenticating, "The greeter must have the last word")) return;
+
+            mockAuth.authenticatorTypes = 1;
+            if (!assertTrue(hint.text === fingerprint, "Expected the fingerprint hint, got " + hint.text)) return;
+            if (!assertTrue(lockScreen.keepAuthenticating && !lockScreen.promptEngaged, "The reader must listen without a key press")) return;
+            mockSession.aboutToSuspend();
+            if (!assertTrue(!lockScreen.keepAuthenticating, "The reader must not be restarted going into suspend")) return;
+            mockSession.resumingFromSuspend();
+            if (!assertTrue(lockScreen.keepAuthenticating, "The reader must listen again after resume")) return;
+
+            lockScreen.fingerprintEnrolled = 0;
+            if (!assertTrue(hint.text === plain && !lockScreen.keepAuthenticating, "Without an enrolled print the plain hint must stay")) return;
+            pass(name);
             return;
         }
 

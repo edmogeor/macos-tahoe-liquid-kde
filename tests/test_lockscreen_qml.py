@@ -174,6 +174,7 @@ def _run_lockscreen_probe(
         "each_view_keeps_its_own_wallpaper",
         "unlock_spinner_and_rolling_clock_digits",
         "clock_12h_24h_auto_and_length_transitions",
+        "fingerprint_hint_follows_availability",
     ],
 )
 def test_lockscreen_offscreen_qml_probe(

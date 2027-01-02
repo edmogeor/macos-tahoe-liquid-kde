@@ -70,6 +70,13 @@ def test_ukrainian_update_plurals_and_trash_catalog(repo):
     assert lock.gettext("Enter Password") == "Введіть пароль"
 
 
+def test_lockscreen_fingerprint_hint_is_translated_everywhere(repo):
+    hint = "Touch ID or Enter Password"
+    for language in localization.CATALOG_CODES:
+        catalog = _catalog(repo / "src/offline/lockscreen/locale" / language / "LC_MESSAGES/golden_gate_lockscreen.mo")
+        assert catalog.gettext(hint) != hint, language
+
+
 def test_plasmoid_catalogs_ship_for_spanish_and_simplified_chinese(repo):
     widgets = {
         "org.kde.mac-tahoe-liquid-kde.launcher": ("Apps", "Aplicaciones", "应用"),
